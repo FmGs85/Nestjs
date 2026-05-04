@@ -1,26 +1,52 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
+import { PrismaService } from '../prisma.service';
 
 @Injectable()
 export class ContactsService {
-  create(createContactDto: CreateContactDto) {
-    return 'This action adds a new contact';
+  constructor(private prisma: PrismaService) {}
+
+  create(userId: number, createContactDto: CreateContactDto) {
+    return this.prisma.contact.create({
+      data: {
+        nome: createContactDto.nome,
+        email: createContactDto.email ?? '',
+        telefone: createContactDto.telefone ?? '',
+        userId: userId,
+      },
+    });
   }
 
-  findAll() {
-    return `This action returns all contacts`;
+  findAll(userId: number) {
+    return this.prisma.contact.findMany({
+      where: { userId },
+      orderBy: { nome: 'asc' },
+    });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} contact`;
+  async findOne(id: number, userId: number) {
+    const contact = await this.prisma.contact.findUnique({ where: { id } });
+
+    if (!contact || contact.userId !== userId) {
+      throw new NotFoundException('Contato não encontrado.');
+    }
+
+    return contact;
   }
 
-  update(id: number, updateContactDto: UpdateContactDto) {
-    return `This action updates a #${id} contact`;
+  async update(id: number, userId: number, updateContactDto: UpdateContactDto) {
+    await this.findOne(id, userId);
+
+    return this.prisma.contact.update({
+      where: { id },
+      data: updateContactDto,
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} contact`;
+  async remove(id: number, userId: number) {
+    await this.findOne(id, userId);
+
+    return this.prisma.contact.delete({ where: { id } });
   }
 }
